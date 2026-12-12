@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Source tag, for example desktop-v1.1.2 (must match app-desktop/package.json)'
+        description: 'Source tag, for example desktop-v1.1.2 or desktop-v1.1.10-b10117 (must match app-desktop/package.json version and buildNumber)'
         required: true
 
 permissions:
@@ -50,7 +50,7 @@ jobs:
       - name: Check the tag name
         env:
           TAG: ${{ inputs.tag }}
-        run: '[[ "$TAG" =~ ^desktop-v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::tag must look like desktop-v1.2.3"; exit 1; }'
+        run: '[[ "$TAG" =~ ^desktop-v[0-9]+\.[0-9]+\.[0-9]+(-b[0-9]+)?$ ]] || { echo "::error::tag must look like desktop-v1.2.3 or desktop-v1.2.3-b10117"; exit 1; }'
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ env.SOURCE_REPO }}
@@ -65,7 +65,11 @@ jobs:
         run: |
           set -euo pipefail
           version="$(node -p "require('./app-desktop/package.json').version")"
-          [[ "desktop-v${version}" == "$TAG" ]] || { echo "::error::$TAG does not match package.json version $version"; exit 1; }
+          [[ "desktop-v${version}" == "${TAG%-b*}" ]] || { echo "::error::$TAG does not match package.json version $version"; exit 1; }
+          if [[ "$TAG" == *-b* ]]; then
+            build="$(node -p "require('./app-desktop/package.json').buildNumber")"
+            [[ "${TAG##*-b}" == "$build" ]] || { echo "::error::$TAG does not match package.json buildNumber $build"; exit 1; }
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
